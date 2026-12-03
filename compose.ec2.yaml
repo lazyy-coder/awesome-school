@@ -1,0 +1,37 @@
+services:
+  nginx:
+    restart: unless-stopped
+    environment:
+      AWESOME_DOMAIN: ${AWESOME_DOMAIN:?Set the Awesome School domain}
+      HERO_DOMAIN: ${HERO_DOMAIN:?Set the Hero School domain}
+      SCHOOL_LISTEN: "443 ssl"
+    ports: !override
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/ec2/https.conf.template:/etc/nginx/templates/extra.conf.template:ro
+      - ./nginx/ec2:/etc/nginx/tls:ro
+      - ${TLS_CERT_DIR:?Set the absolute certificate directory}:/etc/nginx/certs:ro
+      - /var/www/acme:/var/www/acme:ro
+  backend:
+    restart: unless-stopped
+    environment:
+      EMAIL_HOST: ${EMAIL_HOST:-localhost}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-1}
+      DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-education@example.test}
+      DJANGO_DEBUG: "0"
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set the production secret key}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set the database password}
+  awesome-frontend:
+    restart: unless-stopped
+    environment:
+      HERO_SCHOOL_URL: https://${HERO_DOMAIN:?Set the Hero School domain}
+  hero-frontend:
+    restart: unless-stopped
+  db:
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set the database password}

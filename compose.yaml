@@ -1,0 +1,77 @@
+name: classboard-schools
+
+services:
+  nginx:
+    image: ${NGINX_IMAGE:-nginx:stable-alpine}
+    environment:
+      AWESOME_DOMAIN: ${AWESOME_DOMAIN:-awesome.localhost}
+      HERO_DOMAIN: ${HERO_DOMAIN:-hero.localhost}
+      SCHOOL_LISTEN: "80"
+      WEB_PORT: ${WEB_PORT:-8080}
+    ports:
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8080}:80"
+    volumes:
+      - ./nginx/templates/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./nginx/templates/local-oauth.conf.template:/etc/nginx/templates/extra.conf.template:ro
+      - ./nginx/proxy.conf:/etc/nginx/school-proxy.conf:ro
+    depends_on:
+      - awesome-frontend
+      - hero-frontend
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: education
+      POSTGRES_USER: education
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-education-local}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "education", "-d", "education"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      args:
+        PYTHON_IMAGE: ${CLASSBOARD_PYTHON_IMAGE:-python:3.12-slim}
+    environment:
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-}
+      DJANGO_ALLOWED_HOSTS: backend,localhost,127.0.0.1
+      AWESOME_DOMAIN: ${AWESOME_DOMAIN:-awesome.localhost}
+      HERO_DOMAIN: ${HERO_DOMAIN:-hero.localhost}
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      POSTGRES_HOST: db
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-education-local}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  awesome-frontend:
+    build:
+      context: ./frontend
+      args:
+        NODE_IMAGE: ${CLASSBOARD_NODE_IMAGE:-node:22-bookworm-slim}
+    environment:
+      DJANGO_API_URL: http://backend:8080/api
+      HERO_SCHOOL_URL: http://${HERO_DOMAIN:-hero.localhost}:${WEB_PORT:-8080}
+    depends_on:
+      - backend
+
+  hero-frontend:
+    build:
+      context: ./frontend
+      args:
+        NODE_IMAGE: ${CLASSBOARD_NODE_IMAGE:-node:22-bookworm-slim}
+        SITE_DIR: hero-school
+    environment:
+      DJANGO_API_URL: http://backend:8080/api
+    depends_on:
+      - backend
+
+volumes:
+  database:

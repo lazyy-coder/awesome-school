@@ -1,0 +1,38 @@
+resolver 127.0.0.11 valid=10s ipv6=off;
+
+upstream awesome_app {
+    zone awesome_app 64k;
+    server awesome-frontend:8080 resolve;
+}
+
+upstream hero_app {
+    zone hero_app 64k;
+    server hero-frontend:8080 resolve;
+}
+
+upstream django_api {
+    zone django_api 64k;
+    server backend:8080 resolve;
+}
+
+server {
+    listen 80 default_server;
+    server_name _;
+    return 404;
+}
+
+server {
+    listen ${SCHOOL_LISTEN};
+    server_name ${AWESOME_DOMAIN};
+    include /etc/nginx/tls/awesome/*.conf;
+    include /etc/nginx/school-proxy.conf;
+    location / { proxy_pass http://awesome_app; }
+}
+
+server {
+    listen ${SCHOOL_LISTEN};
+    server_name ${HERO_DOMAIN};
+    include /etc/nginx/tls/hero/*.conf;
+    include /etc/nginx/school-proxy.conf;
+    location / { proxy_pass http://hero_app; }
+}

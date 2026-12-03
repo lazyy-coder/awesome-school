@@ -1,0 +1,15 @@
+# Google returns to loopback; resume on the school host that owns the admin session.
+server {
+    listen 80;
+    server_name localhost;
+    access_log off;
+    add_header Referrer-Policy no-referrer always;
+    add_header Cache-Control no-store always;
+    location = /oauth/google/awesome/ {
+        return 302 http://${AWESOME_DOMAIN}:${WEB_PORT}/admin/education/application/google/callback/$is_args$args;
+    }
+    location = /oauth/google/hero/ {
+        return 302 http://${HERO_DOMAIN}:${WEB_PORT}/admin/education/application/google/callback/$is_args$args;
+    }
+    location / { return 404; }
+}
