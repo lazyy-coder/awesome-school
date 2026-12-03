@@ -1,0 +1,30 @@
+{% extends "admin/change_list.html" %}
+{% block object-tools-items %}
+  {% if can_export %}
+    <li>
+      <form method="post">
+        {% csrf_token %}
+        <button class="export-button" type="submit" name="_export" value="1">엑셀로 내보내기</button>
+        {% if google_enabled %}
+          <button class="export-button" type="submit" name="_google" value="1">Google 시트로 열기</button>
+        {% endif %}
+      </form>
+    </li>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}
+
+{% block search %}
+  {{ block.super }}
+  {% if can_export and not google_enabled %}
+    <details class="google-setup">
+      <summary>Google 시트로 열기 · 연결 설정 필요</summary>
+      <ol>
+        <li><a href="https://console.cloud.google.com/apis/library/sheets.googleapis.com" target="_blank" rel="noopener noreferrer">Google Cloud에서 Sheets API 열기</a>를 선택하고 프로젝트를 만들거나 선택한 뒤 <strong>사용</strong>을 누르세요.</li>
+        <li><a href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener noreferrer">Google Auth Platform</a>에서 앱 이름, 지원 이메일, 대상을 설정하세요. 외부 테스트 모드라면 사용할 Google 계정을 테스트 사용자로 추가하세요.</li>
+        <li>데이터 액세스에 <code>https://www.googleapis.com/auth/drive.file</code> 범위를 추가하세요. 클라이언트에서 <strong>웹 애플리케이션</strong>을 만들고 승인된 리디렉션 URI에 <code>{{ google_callback_uri }}</code>를 등록하세요.</li>
+        <li>발급된 클라이언트 ID와 보안 비밀번호를 서버의 <code>.env</code> 파일에 각각 <code>GOOGLE_OAUTH_CLIENT_ID</code>, <code>GOOGLE_OAUTH_CLIENT_SECRET</code>으로 저장하고 백엔드를 다시 실행하세요.</li>
+      </ol>
+    </details>
+  {% endif %}
+{% endblock %}

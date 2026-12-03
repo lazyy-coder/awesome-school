@@ -24,7 +24,7 @@ class PublicAPITests(EducationTestCase):
 
     @override_settings(SCHOOL_DOMAINS={"awesome.localhost": "awesome", "hero.localhost": "hero"},
                        ALLOWED_HOSTS=["awesome.localhost", "hero.localhost"])
-    def test_public_domains_scope_lists_detail_and_submission(self):
+    def test_public_domains_scope_lists_detail_submission_and_admin(self):
         awesome = Client(HTTP_HOST="awesome.localhost:8080")
         hero = Client(HTTP_HOST="hero.localhost")
         self.assertEqual([t["slug"] for t in awesome.get("/api/tenants/").json()], ["awesome"])
@@ -33,3 +33,7 @@ class PublicAPITests(EducationTestCase):
         self.assertEqual(awesome.post("/api/tenants/hero/courses/intro/applications/",
                                      self.fields(), content_type="application/json").status_code, 404)
         self.assertFalse(Application.objects.exists())
+        hero.force_login(self.staff)
+        self.assertEqual(hero.get(self.changelist).status_code, 403)
+        awesome.force_login(self.staff)
+        self.assertEqual(awesome.get(self.changelist).status_code, 200)

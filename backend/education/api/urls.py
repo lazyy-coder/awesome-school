@@ -8,4 +8,5 @@ urlpatterns = [
     path("tenants/<slug:tenant>/courses/", courses.CourseList.as_view()),
     path("tenants/<slug:tenant>/courses/<slug:course>/", courses.CourseDetail.as_view()),
     path("tenants/<slug:tenant>/courses/<slug:course>/applications/", applications.ApplicationCreate.as_view()),
+    path("tenants/<slug:tenant>/applications/", applications.ApplicationList.as_view()),
 ]

@@ -3,6 +3,7 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Permission
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from education.models import Course, StaffProfile, Tenant
@@ -21,6 +22,7 @@ class EducationTestCase(TestCase):
             content_type__app_label="education",
             codename__in=["view_application", "change_application", "delete_application", "export_application"],
         ))
+        cls.changelist = reverse("admin:education_application_changelist")
         cls.contact_date = timezone.localdate() + timedelta(days=1)
 
     def fields(self, name="테스트 신청자", contact_date=None):
