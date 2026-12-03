@@ -1,13 +1,8 @@
 resolver 127.0.0.11 valid=10s ipv6=off;
 
-upstream awesome_app {
-    zone awesome_app 64k;
-    server awesome-frontend:8080 resolve;
-}
-
-upstream hero_app {
-    zone hero_app 64k;
-    server hero-frontend:8080 resolve;
+upstream frontend_app {
+    zone frontend_app 64k;
+    server frontend:8080 resolve;
 }
 
 upstream django_api {
@@ -26,7 +21,7 @@ server {
     server_name ${AWESOME_DOMAIN};
     include /etc/nginx/tls/awesome/*.conf;
     include /etc/nginx/school-proxy.conf;
-    location / { proxy_pass http://awesome_app; }
+    location / { proxy_pass http://frontend_app; }
 }
 
 server {
@@ -34,5 +29,5 @@ server {
     server_name ${HERO_DOMAIN};
     include /etc/nginx/tls/hero/*.conf;
     include /etc/nginx/school-proxy.conf;
-    location / { proxy_pass http://hero_app; }
+    location / { proxy_pass http://frontend_app; }
 }

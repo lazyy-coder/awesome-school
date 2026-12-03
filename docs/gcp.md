@@ -1,31 +1,59 @@
-# GCP 배포 구성
+# GCP Compute Engine에 두 서비스 배포하기
 
-각 Dockerfile을 Artifact Registry 이미지로 빌드하고, Next.js와 Django를 별도 Cloud Run 서비스로 실행합니다. 웹 서비스와 배치에는 같은 Django 이미지를 사용합니다. PostgreSQL 16은 Cloud SQL에서 운영합니다.
+공개 데모는 서울 리전의 Compute Engine VM 한 대를 사용합니다. 2026년 12월 3일 확인한 사양은 `asia-northeast3-a`의 `e2-micro`(메모리 1 GiB)와 10 GiB `pd-standard` 디스크입니다. 두 도메인이 같은 공인 IPv4를 공유합니다. 이 사양을 월 730시간 사용하면 기본 인프라 비용은 **월 약 12.01 USD**입니다. [비용 산식과 공개 단가](../README.md#서울-리전-월-예상-비용)
 
-| 구성 | 설정 |
+## 단일 VM 구성
+
+| 자원 | 사용 방식 |
 |---|---|
-| HTTPS 부하 분산기 | 두 학교 도메인에 인증서를 연결합니다. `/admin`, `/admin/*`, `/api/*`, `/static/*`는 Django 서비스로 보내고 기본 경로는 호스트에 따라 각 학교의 Next.js 서비스로 보냅니다. |
-| Next.js 서비스 2개 | 각 서비스에 `DJANGO_API_URL=https://<해당 학교 호스트>/api`를 설정합니다. 어썸스쿨 서비스에는 `HERO_SCHOOL_URL=https://<히어로스쿨 호스트>`도 설정합니다. `ADMIN_URL`의 기본값은 `/admin/`입니다. |
-| Django 서비스 | `AWESOME_DOMAIN`과 `HERO_DOMAIN`에 각 학교의 공개 호스트를 설정합니다. Cloud SQL 연결 경로를 사용한다면 `POSTGRES_HOST=/cloudsql/<instance-connection-name>`를 설정합니다. |
-| Cloud SQL | Django 서비스와 Django 배치의 서비스 계정에 Cloud SQL Client 권한을 부여하고 두 워크로드에 인스턴스를 연결합니다. `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`를 지정합니다. |
-| Secret Manager | `DJANGO_SECRET_KEY`, DB 비밀번호, SMTP 비밀번호를 비밀로 전달합니다. DEBUG는 운영 서비스에서 꺼 둡니다. |
-| Cloud Run Job | Django 이미지로 `python manage.py migrate --noinput`을 실행하는 배포용 작업과 `python manage.py send_notices`를 실행하는 발송 작업을 구성합니다. Dockerfile 기본 명령 대신 Job에서 명령과 인자를 지정합니다. |
-| Cloud Scheduler | 발송 Job을 5분마다 호출합니다. 호출용 서비스 계정은 해당 Job의 실행 권한을 가집니다. 메일 예약 시각과 발송 대상은 Django에서 결정합니다. |
+| Compute Engine VM 1대 | Docker Compose가 Nginx, 공유 Next.js 앱, Django, PostgreSQL을 실행합니다. |
+| 호스트 디스크 1개 | 운영체제, 컨테이너 이미지와 PostgreSQL의 `database` 볼륨이 같은 디스크를 사용합니다. |
+| 공인 IPv4 1개 | 두 도메인이 같은 주소를 가리킵니다. Nginx가 HTTPS를 처리하고 페이지 요청을 공통 프런트엔드에 전달하면 Next.js가 도메인에 맞는 화면을 선택합니다. |
 
-- [Cloud Run PostgreSQL 연결](https://docs.cloud.google.com/sql/docs/postgres/connect-run)
-- [서버리스 Cloud Run HTTPS 부하 분산 설정](https://docs.cloud.google.com/load-balancing/docs/https/setup-global-ext-https-serverless)
-- [Cloud Scheduler로 Cloud Run Job 실행](https://docs.cloud.google.com/run/docs/execute/jobs-on-schedule)
+## 기존 데모의 프런트엔드 갱신
 
-## 배포 및 초기 데이터
+메모리 1 GiB인 데모 VM에서는 빌드가 웹 요청과 메모리를 두고 경쟁합니다. 이 환경에서는 빌드 머신에서 커밋 기준으로 `linux/amd64` 이미지를 만든 뒤 VM으로 전송합니다.
 
-1. `frontend/`와 `backend/`의 Dockerfile을 각각 빌드해 Artifact Registry에 등록합니다. 프론트 Dockerfile의 기본 빌드는 어썸스쿨이고, `--build-arg SITE_DIR=hero-school` 빌드는 히어로스쿨입니다.
-2. Cloud SQL 및 비밀을 설정한 뒤 마이그레이션 작업을 실행하고, 동일 버전의 Next.js와 Django 서비스를 배포합니다. Next.js가 연결할 공개 HTTPS 호스트와 Django의 허용 호스트 설정을 맞춥니다.
-3. 과제 시연용 공개 교육은 Django 작업에서 `python manage.py seed_demo --content-only`로 등록합니다. 운영자 그룹과 예시 교육을 만들 수 있습니다.
-4. 운영자는 `python manage.py create_operator awesome <운영자 ID>`로 기관별로 생성합니다. 터미널이 연결된 환경에서는 암호를 입력하고, Cloud Run Job에서는 `CLASSBOARD_OPERATOR_PASSWORD`를 Secret Manager에서 일시 주입합니다.
-5. 두 기관의 교육·신청 흐름과 Admin 접근을 테스트하고, 발송 예약 작업을 활성화합니다.
+```sh
+release=$(git rev-parse --short HEAD)
+docker buildx build --platform linux/amd64 --load \
+  -t "classboard-schools-frontend:${release}" ./frontend
+docker save "classboard-schools-frontend:${release}" | gzip > "frontend-${release}.tar.gz"
+```
 
-## SMTP 설정 및 점검
+1. VM의 `/opt/classboard`에서 현재 Compose 파일과 Nginx 템플릿을 백업하고 실행 중인 이미지 태그를 기록합니다. 이미지 아카이브와 같은 커밋의 `compose.yaml`, `compose.ec2.yaml`, `nginx/templates/default.conf.template`을 준비합니다.
+2. VM에서 `docker load -i frontend-<커밋>.tar.gz`를 실행합니다. 데모 전용 `compose.images.yaml`의 `frontend.image`에 전송한 이미지 태그를 설정합니다. 두 프런트엔드를 처음 통합할 때는 이 파일의 기존 `awesome-frontend`, `hero-frontend` 항목을 `frontend` 하나로 교체합니다. DB와 백엔드는 기존 이미지 태그를 사용합니다.
+3. `/opt/classboard`에서 아래 명령으로 새 프런트엔드를 먼저 시작합니다. Nginx 설정 검사가 성공하면 두 도메인의 트래픽을 전환합니다.
 
-Django Job에 `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL`을 설정합니다. 운영에서는 SMTP 백엔드가 기본이고, 로컬 DEBUG에서는 콘솔 백엔드가 기본입니다. 운영 첫 실행은 승인된 테스트 메일 주소로 확인합니다.
+```sh
+export COMPOSE_FILE=compose.yaml:compose.ec2.yaml:compose.images.yaml
+docker compose config --quiet
+docker compose up -d --no-build --no-deps --pull never frontend
+docker compose run --rm --no-deps nginx nginx -t
+docker compose up -d --no-build --no-deps --pull never --force-recreate nginx
+```
 
-배치 로그는 처리 건수·상태를 기록합니다. DB에서 실패 횟수와 다음 재시도 시각을 보관하며, 관리자 상세에는 예약 및 성공 시각이 표시됩니다.
+4. 외부에서 HTTPS로 두 도메인의 페이지와 API를 검사합니다. 전환에 실패하면 백업한 설정 파일과 직전 이미지 태그를 복원하고 해당 프런트엔드와 Nginx를 다시 기동합니다. 두 서비스가 정상 응답하면 교체된 프런트엔드 컨테이너만 정리합니다. [공개 경로별 기대 응답](aws.md#5-배포-확인)
+
+## 데모 백업과 복구
+
+**배포 설정에 포함된 보호 조치.** Nginx가 HTTPS 요청을 받고 PostgreSQL은 Compose 내부망에서만 연결을 받습니다. 컨테이너에는 자동 재시작 정책이 설정되어 있고, DB 파일은 Docker 볼륨에 저장되므로 컨테이너를 교체해도 유지됩니다. 이 볼륨은 VM의 10 GiB 디스크에 있으므로 디스크 손실에 대비하려면 다른 저장소에 복사본이 필요합니다. [운영용 Compose](../compose.ec2.yaml)
+
+**데모에 권장하는 운영 방법**
+
+1. 매일 PostgreSQL의 `pg_dump`로 신청·운영자 데이터를 백업하고, 서울 리전의 비공개 Cloud Storage 버킷에 날짜별로 보관합니다. 최근 7일치를 유지하는 것을 시연용 기준으로 삼고, 백업 파일을 읽을 수 있는 계정은 복구 담당자로 제한합니다. 성공한 백업 사이가 24시간이라면 장애 시 마지막 백업 이후 최대 하루치 신청을 잃을 수 있습니다. [PostgreSQL 백업과 복구](https://www.postgresql.org/docs/16/backup-dump.html)
+2. 첫 백업 후와 DB 구조를 변경한 뒤에는 별도의 임시 DB에 복원합니다. 서비스별 신청 건수와 운영자 배정이 백업 시점과 일치하는지 확인하고, 실제 복원에 걸린 시간을 기록합니다. 이때 운영 메일 발송 작업은 실행하지 않습니다.
+3. 두 공개 도메인의 HTTPS 응답, 최근 백업 성공 시각, VM의 남은 디스크 공간을 확인할 수 있도록 알림을 설정합니다. 네 컨테이너가 메모리 1 GiB를 공유하므로 메모리 부족에 따른 재시작이 반복되면 사양을 재검토합니다.
+
+**추가 비용 예시.** 7개 백업본을 합친 월평균 과금 용량을 1 GiB로 가정하면 서울 Standard 저장료는 월 $0.023입니다. 기본 인프라를 더한 예산은 월 약 $12.04이며, 요청·전송량, 세금, 실제 보관 용량에 따라 청구액이 달라집니다. [Cloud Storage 서울 요금](https://cloud.google.com/storage/pricing)
+
+## 새 배포 권장 사양
+
+낮은 트래픽에서 두 서비스를 계속 운영할 때는 `e2-medium` 한 대(공유 코어 2 vCPU, 메모리 4 GiB)와 50 GiB 영역 균형 영구 디스크(`pd-balanced`)를 시작점으로 권장합니다. 공유 Next.js 앱과 Django·PostgreSQL이 메모리를 공유하며, 디스크에는 OS와 이미지뿐 아니라 DB와 로그도 기록됩니다. 서울에서 월 730시간 기준 컴퓨팅 $31.38, 디스크 $6.50, IPv4 $3.65로 **월 약 $41.53**입니다. [사양별 비용 비교](../README.md#서울-리전-월-예상-비용)
+
+## 같은 구성을 재현하는 방법
+
+1. 서울 리전에 위 권장 사양의 Linux VM 한 대를 준비하고 Docker Engine과 Docker Compose 2.24.4 이상을 설치합니다. 두 도메인의 DNS를 VM의 외부 IP에 연결하고 VPC 방화벽에서 해당 VM의 웹 포트 80·443을 허용합니다.
+2. 저장소를 VM에 복사하고 두 도메인의 인증서와 운영용 `.env`를 준비합니다. `compose.yaml`에 `compose.ec2.yaml`을 겹쳐 적용합니다. 이 추가 파일은 Linux 호스트의 HTTPS 포트, 인증서 마운트, 재시작 정책을 지정하므로 Compute Engine에서도 그대로 사용할 수 있습니다. [호스트 및 인증서 준비](aws.md#1-인스턴스와-https-준비)
+3. 저장소 루트에서 Compose 설정을 검증한 뒤 이미지를 빌드하고 DB를 기동합니다. 마이그레이션을 적용한 뒤 전체 서비스를 시작하고 초기 데이터와 운영자를 생성합니다. [기동 명령](aws.md#2-운영-환경과-컨테이너-기동) · [초기 데이터와 운영자](aws.md#3-초기-데이터와-운영자)
+4. 두 도메인의 공개 API와 관리자 화면을 확인합니다. 예약 메일이 필요하면 같은 VM의 cron 또는 systemd 타이머에서 백엔드의 `send_notices` 명령을 주기적으로 호출합니다. [메일·Google 시트 설정](aws.md#4-예약-메일과-google-시트) · [도메인별 검증](aws.md#5-배포-확인)

@@ -1,13 +1,13 @@
-:root { color-scheme: light; font-family: 'Nunito', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; color: #332e41; background: #fff; }
-* { box-sizing: border-box; }
-body { margin: 0; line-height: 1.6; word-break: keep-all; }
-header, main { width: min(1120px, calc(100% - 40px)); margin: auto; }
+.hero-site { color-scheme: light; font-family: 'Nunito', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; color: #332e41; background: #fff; }
+:where(.hero-site) * { box-sizing: border-box; }
+.hero-site { min-height: 100vh; margin: 0; line-height: 1.6; word-break: keep-all; }
+:where(.hero-site) header, :where(.hero-site) main { width: min(1120px, calc(100% - 40px)); margin: auto; }
 .school-header, .school-header nav { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 18px; }
 .school-header { justify-content: space-between; padding-block: 12px; border-bottom: 1px solid #e9e3ed; }
 .school-header img { display: block; object-fit: contain; }
 .school-header a, .visit-nav a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; color: #52315f; font-weight: 700; }
 .school-header a:hover, .visit-nav a:hover { text-decoration: underline; }
-main { padding-block: clamp(24px, 6vw, 80px); }
+:where(.hero-site) main { padding-block: clamp(24px, 6vw, 80px); }
 .visit-intro { display: flex; align-items: center; justify-content: space-between; gap: 24px; border-radius: 24px; padding: clamp(24px, 5vw, 60px); background: #f5effa; }
 .visit-intro h1 { color: #442150; }
 .visit-intro p { max-width: 36em; margin: 18px 0; }
@@ -29,6 +29,6 @@ main { padding-block: clamp(24px, 6vw, 80px); }
   .program-group img { grid-row: span 2; align-self: center; width: 64px; height: 64px; }
   .program-group h3 { margin-top: 0; }
 }
-h1, h2, p { margin: 0; }
-h1 { font-size: clamp(2.8rem, 5.6vw, 5rem); letter-spacing: -.07em; line-height: 1.12; }
-:focus-visible { outline: 3px solid #624395; outline-offset: 4px; }
+:where(.hero-site) h1, :where(.hero-site) h2, :where(.hero-site) p { margin: 0; }
+:where(.hero-site) h1 { font-size: clamp(2.8rem, 5.6vw, 5rem); letter-spacing: -.07em; line-height: 1.12; }
+:where(.hero-site) :focus-visible { outline: 3px solid #624395; outline-offset: 4px; }

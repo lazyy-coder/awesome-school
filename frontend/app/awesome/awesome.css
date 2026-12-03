@@ -1,4 +1,4 @@
-:root {
+.awesome-site {
   color-scheme: light;
   font-family: "Apple SD Gothic Neo", "Malgun Gothic", Inter, system-ui, sans-serif;
   --surface: #fff;
@@ -13,16 +13,16 @@
   background: var(--canvas);
   color: var(--ink);
 }
-* { box-sizing: border-box; }
-body { display: flex; flex-direction: column; min-height: 100vh; margin: 0; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
-body > main { flex: 1; }
-h1, h2, h3, p { margin: 0; }
-h1, h2, h3 { line-height: 1.2; letter-spacing: -.042em; }
-h1 { font-size: clamp(2.4rem, 5vw, 4.05rem); font-weight: 800; }
-h2 { font-size: clamp(1.5rem, 3.25vw, 2rem); font-weight: 780; }
-h3 { font-size: clamp(1.05rem, 2vw, 1.25rem); font-weight: 750; }
-a { color: inherit; text-underline-offset: .25em; }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+:where(.awesome-site) * { box-sizing: border-box; }
+.awesome-site { display: flex; flex-direction: column; min-height: 100vh; margin: 0; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
+.awesome-site > main { flex: 1; }
+:where(.awesome-site) h1, :where(.awesome-site) h2, :where(.awesome-site) h3, :where(.awesome-site) p { margin: 0; }
+:where(.awesome-site) h1, :where(.awesome-site) h2, :where(.awesome-site) h3 { line-height: 1.2; letter-spacing: -.042em; }
+:where(.awesome-site) h1 { font-size: clamp(2.4rem, 5vw, 4.05rem); font-weight: 800; }
+:where(.awesome-site) h2 { font-size: clamp(1.5rem, 3.25vw, 2rem); font-weight: 780; }
+:where(.awesome-site) h3 { font-size: clamp(1.05rem, 2vw, 1.25rem); font-weight: 750; }
+:where(.awesome-site) a { color: inherit; text-underline-offset: .25em; }
+:where(.awesome-site) :focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
 .shell { width: min(1080px, 100% - 56px); margin-inline: auto; }
 .site-header { background: var(--surface); border-bottom: 1px solid var(--line); }
 .navbar, .navbar nav { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: center; }

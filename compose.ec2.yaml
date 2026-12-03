@@ -25,12 +25,10 @@ services:
       DJANGO_DEBUG: "0"
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set the production secret key}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set the database password}
-  awesome-frontend:
+  frontend:
     restart: unless-stopped
     environment:
       HERO_SCHOOL_URL: https://${HERO_DOMAIN:?Set the Hero School domain}
-  hero-frontend:
-    restart: unless-stopped
   db:
     restart: unless-stopped
     environment:

@@ -15,8 +15,7 @@ services:
       - ./nginx/templates/local-oauth.conf.template:/etc/nginx/templates/extra.conf.template:ro
       - ./nginx/proxy.conf:/etc/nginx/school-proxy.conf:ro
     depends_on:
-      - awesome-frontend
-      - hero-frontend
+      - frontend
 
   db:
     image: postgres:16-alpine
@@ -51,25 +50,16 @@ services:
       db:
         condition: service_healthy
 
-  awesome-frontend:
+  frontend:
     build:
       context: ./frontend
       args:
         NODE_IMAGE: ${CLASSBOARD_NODE_IMAGE:-node:22-bookworm-slim}
     environment:
+      AWESOME_DOMAIN: ${AWESOME_DOMAIN:-awesome.localhost}
+      HERO_DOMAIN: ${HERO_DOMAIN:-hero.localhost}
       DJANGO_API_URL: http://backend:8080/api
       HERO_SCHOOL_URL: http://${HERO_DOMAIN:-hero.localhost}:${WEB_PORT:-8080}
-    depends_on:
-      - backend
-
-  hero-frontend:
-    build:
-      context: ./frontend
-      args:
-        NODE_IMAGE: ${CLASSBOARD_NODE_IMAGE:-node:22-bookworm-slim}
-        SITE_DIR: hero-school
-    environment:
-      DJANGO_API_URL: http://backend:8080/api
     depends_on:
       - backend
 

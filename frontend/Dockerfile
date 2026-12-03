@@ -4,11 +4,10 @@ WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
 RUN npm ci
-ARG SITE_DIR=.
-COPY next.config.mjs ./
+COPY next.config.mjs proxy.js ./
 COPY lib ./lib
-COPY ${SITE_DIR}/app ./app
-COPY ${SITE_DIR}/public ./public
+COPY app ./app
+COPY public ./public
 RUN npm run build
 
 FROM ${NODE_IMAGE}

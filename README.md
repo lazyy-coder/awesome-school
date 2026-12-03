@@ -1,15 +1,52 @@
-# 어썸스쿨과 히어로스쿨
+# 어썸스쿨 · 히어로스쿨
 
-하나의 Docker Compose에서 두 학교를 독립된 도메인과 Next.js 서비스로 운영합니다. Nginx가 도메인에 따라 프론트를 선택하고 두 사이트는 Django와 PostgreSQL을 공유합니다.
+어썸스쿨에서는 교육을 선택해 신청하고 접수 번호를 받습니다. 히어로스쿨에서는 찾아가는 교육 프로그램을 분야별로 살펴보고 공식 상세 페이지로 이동합니다. 두 서비스는 각자의 도메인과 화면을 사용하고, 교육과 신청을 관리하는 Django 백엔드와 PostgreSQL을 공유합니다.
 
-| 테넌트 | 로컬 주소 | 이용 흐름 |
-|---|---|---|
-| 어썸스쿨 (`awesome`) | http://awesome.localhost:8080 | 교육 목록 → 모아 또는 이음 상세 → 신청 → 접수 번호 |
-| 히어로스쿨 (`hero`) | http://hero.localhost:8080 | 찾아가는 교육 → 분야별 프로그램 → 공식 상세 페이지 |
+| 서비스     | 공개 데모                                                   | 로컬                                                     | 이용 흐름                                     |
+| ---------- | ----------------------------------------------------------- | -------------------------------------------------------- | --------------------------------------------- |
+| 어썸스쿨   | [교육 신청](https://awesome-school-demo.duckdns.org/)       | [awesome.localhost:8080](http://awesome.localhost:8080/) | 모아·이음 교육 상세 → 신청서 제출 → 접수 번호 |
+| 히어로스쿨 | [찾아가는 교육](https://hero-school-demo.duckdns.org/visit) | [hero.localhost:8080](http://hero.localhost:8080/visit)  | 분야별 프로그램 목록 → 공식 상세 페이지       |
 
-모아와 이음은 어썸스쿨의 교육입니다. 교육 목록 아래에서 히어로스쿨의 `/visit`으로 이동할 수 있습니다. 이 페이지는 [공식 찾아가는 교육](https://hero-school.net/visit/)을 참고해 프로그램과 아이콘을 소개합니다.
+## 현재 배포 구성
+
+교육 도입을 검토하는 기관 담당자가 프로그램을 살펴보고 신청하는 B2B 이용 흐름을 기준으로, 초기에는 조회와 신청이 동시에 몰리는 일이 드물 것으로 예상했습니다. 이 예상 규모에 맞춰 두 서비스의 프런트엔드와 공용 백엔드, 데이터베이스를 **Linux VM 한 대**에서 운영하도록 설계했습니다.
+
+현재 데모는 GCP 서울 리전의 Compute Engine VM을 사용합니다. AWS 배포안에서는 서울 리전의 EC2 한 대가 같은 역할을 합니다. 이 저장소의 Compose는 Nginx, Next.js, Django, PostgreSQL을 각각 하나씩 실행합니다. Nginx가 페이지 요청의 원래 호스트를 전달하면 Next.js가 도메인에 맞는 화면을 선택합니다. [Compose 서비스](compose.yaml) · [도메인별 라우팅](nginx/templates/default.conf.template) · [공통 경로](nginx/proxy.conf)
+
+```mermaid
+flowchart TB
+    A["어썸스쿨 도메인"]
+    H["히어로스쿨 도메인"]
+
+    subgraph VM["단일 호스트 · 현재 GCP VM 또는 AWS 배포 시 EC2"]
+        N["Nginx · HTTPS 처리 및 요청 분기"]
+        subgraph FRONT["Next.js 앱 하나 · 프런트엔드 컨테이너 1개"]
+            R["Host 기준 페이지 라우팅"]
+            AF["어썸스쿨 · 교육 조회 및 신청"]
+            HF["히어로스쿨 · 프로그램 안내"]
+        end
+        B["공유 백엔드 · Gunicorn / Django"]
+        DB[("PostgreSQL 16")]
+        V["Docker 볼륨 · database"]
+
+        N -->|"페이지 요청 · Host 전달"| R
+        R -->|"어썸스쿨 도메인"| AF
+        R -->|"히어로스쿨 도메인"| HF
+        N -->|"두 도메인의 /admin/ · /api/ · /static/"| B
+        AF -->|"내부 API · /api/tenants/awesome/…"| B
+        B --> DB
+        DB --> V
+    end
+
+    A -->|HTTPS| N
+    H -->|HTTPS| N
+```
+
+어썸스쿨의 `/`에서는 교육 목록과 신청 화면으로 이동하고, 히어로스쿨의 `/`는 같은 도메인의 `/visit`으로 이동합니다. `/courses/moa/apply`는 어썸스쿨에서, `/visit`은 히어로스쿨에서 열립니다. 같은 경로를 다른 서비스 도메인에서 열면 404를 반환합니다. [Next.js 라우팅](frontend/proxy.js) · [배포 구성도 이미지](docs/diagrams/01-system-architecture.png) · [데이터 모델 ERD](docs/diagrams/02-entity-relationships.png)
 
 ## 로컬 실행
+
+Docker와 Docker Compose를 설치한 뒤 프로젝트 루트에서 실행합니다.
 
 ```sh
 docker compose up -d --build
@@ -17,57 +54,66 @@ docker compose exec backend python manage.py migrate
 docker compose exec backend python manage.py seed_demo --password classboard-demo-local
 ```
 
-운영자 화면은 각 사이트의 `/admin/`입니다. 로컬 계정은 `awesome-staff`와 `hero-staff`이며 최초 생성할 때 위 암호가 적용됩니다. 웹 포트만 루프백에 공개합니다. 브라우저가 위 호스트를 해석하지 못하면 hosts 파일에 두 이름을 127.0.0.1로 등록합니다.
+위 표의 로컬 주소를 엽니다. 도메인이 열리지 않으면 hosts 파일에 `127.0.0.1 awesome.localhost hero.localhost`를 추가합니다. 관리자 화면은 각 도메인의 `/admin/`입니다. 위 명령으로 **로컬 데모 계정을 처음 생성**하면 ID는 각각 `awesome-staff`, `hero-staff`이고 암호는 `classboard-demo-local`입니다.
 
-기본 프로젝트 이름은 `classboard-schools`입니다. 이전 `classboard` 프로젝트의 데이터 볼륨은 별도로 유지됩니다. 기존 볼륨에 초기화를 실행하면 두 학교와 교육이 추가됩니다. 예전 모아·이음 데모 기관의 신청과 운영자 소속은 원래 테넌트에 유지됩니다. 새 학교 운영자에게 기존 신청을 자동으로 이관하지 않습니다.
-
-## 요청 및 데이터 범위
-
-- Nginx는 등록된 호스트에서 프론트 요청을 분기하고 `/admin/`, `/static/`, `/api/`를 Django에 전달합니다. 외부의 미등록 호스트는 404로 처리합니다.
-- Django는 공개 요청의 호스트를 학교에 매핑합니다. 공개 기관 목록과 경로의 테넌트, 관리자 접근을 해당 학교로 제한합니다. 학교를 지정하는 요청 헤더나 폼 필드는 사용하지 않습니다.
-- 어썸스쿨의 신청 폼은 같은 도메인의 Next.js 제출 경로로 보냅니다. Next.js는 내부 API `/api/tenants/awesome/courses/{course}/applications/`를 호출합니다. 브라우저는 교육 식별자만 지정합니다. 같은 요청 식별자로 재시도하면 기존 접수 번호를 받습니다.
-- 신청과 안내 메일 예약은 같이 저장합니다. 연락 가능일 오전 10시(한국 시간) 이후 `python manage.py send_notices` 작업이 발송합니다. 이전과 같이 로컬 기본값은 콘솔 메일입니다. 관리자에서 교육·상태로 필터링하고, **엑셀로 내보내기**를 누르면 현재 필터에 맞는 모든 신청을 .xlsx 파일로 다운로드합니다. 이 파일은 Google Sheets에서도 가져올 수 있습니다.
-
-## Google 시트로 열기
-
-학교 운영자가 신청 목록에서 **Google 시트로 열기**를 누르고 Google 계정을 선택하면 해당 계정의 Drive에 새 스프레드시트가 생성됩니다. 엑셀 다운로드와 동일한 학교·필터·여섯 개 열을 적용합니다. Google 계정 승인 후 문서가 열립니다.
-
-1. [Google Cloud Console](https://console.cloud.google.com/apis/library/sheets.googleapis.com)에서 프로젝트의 Google Sheets API를 활성화합니다.
-2. Google Auth Platform에서 동의 화면을 설정하고 범위에 `https://www.googleapis.com/auth/drive.file`을 추가합니다. 외부 앱의 테스트 모드에서는 사용할 Google 계정을 테스트 사용자에 등록합니다.
-3. **웹 애플리케이션** 유형의 OAuth 클라이언트를 생성합니다. 승인된 리디렉션 URI는 관리자 신청 목록의 연결 설정 안내에서 복사할 수 있습니다. 기본 로컬 주소는 `http://localhost:8080/oauth/google/awesome/`와 `http://localhost:8080/oauth/google/hero/`입니다. 운영 환경에서는 각 학교의 HTTPS 도메인 뒤에 `/admin/education/application/google/callback/`을 붙여 등록합니다.
-4. 프로젝트의 Git 제외 파일 `.env`에 `GOOGLE_OAUTH_CLIENT_ID`와 `GOOGLE_OAUTH_CLIENT_SECRET`을 설정하고 `docker compose up -d --no-deps backend`를 실행합니다. 설정이 없으면 신청 목록에 연결 설정 안내가 표시되고 엑셀 다운로드는 계속 사용할 수 있습니다.
-
-Google 연결 요청은 10분 동안 유효합니다. 같은 브라우저 세션에서 다시 시작하면 최신 요청을 사용합니다. 서버는 문서를 생성하는 요청 동안에만 액세스 토큰을 사용합니다. [Google 웹 서버 OAuth 가이드](https://developers.google.com/identity/protocols/oauth2/web-server)
-
-## EC2 운영
-
-Docker Compose 2.24.4 이상에서 `compose.ec2.yaml`을 함께 사용합니다. 두 도메인의 DNS를 EC2 주소에 연결하고 웹 인바운드 포트 80·443을 엽니다. PostgreSQL과 앱 서버는 Compose 내부에서 통신합니다.
-
-1. 프로젝트의 `.env`에 `AWESOME_DOMAIN`, `HERO_DOMAIN`을 포트 없는 실제 호스트명으로, `DJANGO_SECRET_KEY`, `POSTGRES_PASSWORD`를 운영용 비밀값으로 지정합니다. 기존 PostgreSQL 볼륨에는 실제 DB 계정과 일치하는 비밀번호가 필요합니다.
-2. `TLS_CERT_DIR`에 인증서 디렉터리의 절대 경로를 지정합니다. 그 안에 각 도메인의 `awesome/fullchain.pem`, `awesome/privkey.pem`, `hero/fullchain.pem`, `hero/privkey.pem`을 둡니다. 인증서 갱신 후 Nginx를 reload합니다.
-3. 아래 명령으로 실행하고 운영자 암호를 설정합니다. 운영 구성은 HTTPS를 사용하고 Django 디버그를 끕니다.
+서비스별 응답과 백엔드 테스트는 다음 명령으로 확인할 수 있습니다.
 
 ```sh
-export COMPOSE_FILE=compose.yaml:compose.ec2.yaml
-docker compose up -d --build
-docker compose exec backend python manage.py migrate
-docker compose exec backend python manage.py seed_demo --content-only
-docker compose exec backend python manage.py create_operator awesome awesome-admin
-docker compose exec backend python manage.py create_operator hero hero-admin
-```
-
-기존 운영자에게 서비스를 추가하려면 `docker compose exec backend python manage.py create_operator hero awesome-admin --assign-existing`를 실행합니다. 이 예에서 `awesome-admin`은 두 서비스의 도메인에서 각각 로그인할 수 있으며, 각 관리자 화면과 내보내기에는 해당 서비스의 신청만 표시됩니다.
-
-메일 운영 시 `.env`에 SMTP 설정을 입력하고 EC2의 타이머나 cron에서 같은 Compose 프로젝트의 `docker compose exec -T backend python manage.py send_notices`를 주기적으로 실행합니다. SMTP 환경 변수는 [메일 설정 안내](docs/gcp.md#smtp-설정-및-점검)에 있습니다.
-
-## 검증
-
-```sh
-docker compose config --quiet
-docker compose exec backend python manage.py test education
-docker compose exec backend python manage.py makemigrations --check --dry-run
 curl --resolve awesome.localhost:8080:127.0.0.1 http://awesome.localhost:8080/api/tenants/
 curl --resolve hero.localhost:8080:127.0.0.1 http://hero.localhost:8080/api/tenants/
+node --test frontend/tests/domain-routing.mjs
+docker compose exec backend python manage.py test education
+docker compose exec backend python manage.py makemigrations --check --dry-run
 ```
 
-각 API 응답에는 요청한 학교 하나만 표시됩니다. 두 프론트의 프로덕션 빌드는 `docker compose build awesome-frontend hero-frontend`로 확인할 수 있습니다.
+## 사용 기술
+
+| 영역            | 기술                                          | 역할                                                                     |
+| --------------- | --------------------------------------------- | ------------------------------------------------------------------------ |
+| 화면            | Next.js 16, React 19                          | 서비스별 페이지 렌더링, 어썸스쿨 신청 폼과 내부 API 호출                 |
+| API·운영자 화면 | Django 5.2, Django REST Framework, Gunicorn   | 교육·신청 API, 서비스별 권한 검사, Django Admin과 WSGI 실행              |
+| 저장소          | PostgreSQL 16                                 | 서비스·교육·신청·운영자 배정·안내 메일 예약 저장                         |
+| 배포            | Docker Compose, Nginx                         | 단일 VM에서 컨테이너 실행, HTTPS 처리, 호스트·경로별 라우팅              |
+| 내보내기        | openpyxl, Google OAuth 2.0, Google Sheets API | 선택한 서비스와 필터에 맞춰 Excel 다운로드 또는 운영자 Drive에 시트 생성 |
+
+## 설계 의도
+
+**단일 VM의 운영 비용과 장애 범위.** 컨테이너가 호스트의 CPU와 메모리를 공유하므로 서버 한 대의 비용으로 두 서비스를 운영할 수 있습니다. 다만 한 서비스의 부하가 다른 서비스의 응답에 영향을 줄 수 있고, 호스트 장애가 발생하면 두 서비스가 함께 중단됩니다. [AWS 배포 절차와 GCP 비교](docs/aws.md)
+
+**접수와 메일 발송.** 같은 교육에 같은 제출 키로 재시도하면 기존 접수 번호를 반환합니다. 최초 접수 때 신청과 메일 예약을 한 트랜잭션에 저장하므로 신청자는 메일 발송을 기다리지 않고 접수 번호를 받습니다. 예약 시각은 연락 가능일 오전 10시(한국 시간)이며, 그 이후 발송 작업이 대상 메일을 처리합니다. [신청 처리 흐름도](docs/diagrams/03-application-lifecycle.png)
+
+## 운영
+
+### 서울 리전 월 예상 비용
+
+서울 리전에서 두 서비스를 Linux VM 한 대로 운영하는 월 예상액입니다. 2026년 12월 3일 공개 정가, 월 730시간, 공인 IPv4 한 개 기준이며 금액은 미국 달러(USD)입니다.
+
+| 운영 구성       |    월 합계 | 인스턴스    | 메모리 | 디스크 사양          | VM 요금 | 디스크 요금 | IPv4 요금 |
+| --------------- | ---------: | ----------- | -----: | -------------------- | ------: | ----------: | --------: |
+| GCP · 현재 데모 | **$12.01** | `e2-micro`  |  1 GiB | `pd-standard` 10 GiB |   $7.84 |       $0.52 |     $3.65 |
+| GCP · 권장 배포 | **$41.53** | `e2-medium` |  4 GiB | `pd-balanced` 50 GiB |  $31.38 |       $6.50 |     $3.65 |
+| AWS · 권장 배포 | **$46.17** | `t3.medium` |  4 GiB | EBS `gp3` 50 GiB     |  $37.96 |       $4.56 |     $3.65 |
+
+<details>
+<summary>서울 리전 단가와 계산 방법</summary>
+
+월 합계는 VM 시간당 단가 × 730시간, 디스크 GiB당 월 단가 × 용량, 공인 IPv4 시간당 $0.005 × 730시간을 더해 센트 단위로 반올림한 값입니다.
+
+| 인스턴스    | 리전              | VM 시간당 단가 | 디스크 GiB당 월 단가 |
+| ----------- | ----------------- | -------------: | -------------------: |
+| `e2-micro`  | `asia-northeast3` |   $0.010745715 |               $0.052 |
+| `e2-medium` | `asia-northeast3` |    $0.04298286 |                $0.13 |
+| `t3.medium` | `ap-northeast-2`  |         $0.052 |              $0.0912 |
+
+</details>
+
+권장 사양은 저트래픽 환경에서 공유 Next.js 앱, Django, PostgreSQL을 함께 실행할 메모리와 OS·배포 이미지·로그·DB를 저장할 공간을 고려한 시작점입니다. 배포 중 메모리 부족으로 빌드나 컨테이너가 종료되면 빌드를 분리하거나 메모리를 늘리고, 디스크는 DB·로그 증가량과 다음 배포에 필요한 여유 공간을 기준으로 조정합니다. 금액은 할인 전·세전이며 백업, 인터넷 송신, AWS T3 추가 CPU 크레딧 비용은 별도입니다.
+
+GCP 단가는 가격표에서 Seoul을 선택해 확인할 수 있습니다. [Compute Engine](https://cloud.google.com/products/compute/pricing/general-purpose) · [Persistent Disk](https://cloud.google.com/compute/disks-image-pricing) · [공인 IPv4](https://cloud.google.com/vpc/network-pricing#ipaddress)
+
+AWS 컴퓨팅과 디스크 단가는 서울 리전 가격표의 Linux 온디맨드 `t3.medium`와 EBS `gp3` 기본 스토리지 항목을 사용했습니다. [EC2·EBS 서울 가격표 (CSV)](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/ap-northeast-2/index.csv) · [공인 IPv4](https://aws.amazon.com/vpc/pricing/)
+
+### 운영 문서
+
+- [AWS EC2 배포와 운영](docs/aws.md) — 도메인·인증서 준비부터 서비스 기동, 운영자 생성, SMTP·Google 시트 연동, 배포 검증까지
+- [GCP Compute Engine 배포](docs/gcp.md) — 현재 데모 사양과 단일 VM에서 두 서비스를 실행하는 방법
