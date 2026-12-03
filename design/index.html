@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>디자인 씽킹 워크숍 | 모아 스튜디오</title>
+<style>
+  :root {
+    color-scheme: light;
+    --ink: #291d2e;
+    --muted: #62566a;
+    --purple: #5a3165;
+    --line: #e5dce8;
+    --paper: #faf8fc;
+    font-family: "Kantumruy Pro", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--paper);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; line-height: 1.65; word-break: keep-all; }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid #a15db0; outline-offset: 4px; }
+  .wrap { width: min(1120px, 100% - 48px); margin-inline: auto; }
+  header { border-bottom: 1px solid var(--line); }
+  header .wrap, nav, footer .wrap { display: flex; align-items: center; gap: 24px; }
+  header .wrap, footer .wrap { justify-content: space-between; min-height: 72px; }
+  nav a { padding-block: 10px; }
+  .brand, nav a, .button { text-decoration: none; font-weight: 700; }
+  .brand { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .brand::before { content: ""; inline-size: 19px; block-size: 19px; border-radius: 50% 50% 3px 50%; background: var(--purple); }
+  .hero { display: grid; grid-template-columns: 0.91fr 1.09fr; align-items: center; gap: clamp(28px, 6vw, 86px); padding-block: clamp(42px, 8vw, 110px); }
+  .eyebrow { color: var(--purple); font-weight: 750; margin: 0 0 8px; }
+  h1, h2, h3, p { margin-block: 0; }
+  h1, h2 { line-height: 1.12; letter-spacing: -.065em; }
+  h1 { font-size: clamp(2.55rem, 5.6vw, 5rem); }
+  h2 { font-size: clamp(2rem, 4vw, 3.35rem); }
+  .intro { color: var(--muted); font-size: 1.125rem; margin-block: 24px; }
+  .button { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; border: 0; border-radius: 8px; padding: 12px 21px; background: var(--purple); color: white; font: inherit; font-weight: 700; cursor: pointer; }
+  .button:hover { background: #43214c; }
+  .hero img { width: 100%; display: block; aspect-ratio: 1.28; object-fit: cover; border-radius: 18px; background: #e9dbe8; }
+  .curriculum { padding-block: 54px 68px; border-top: 1px solid var(--line); }
+  .lessons { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; margin: 26px 0 0; padding: 0; }
+  .lessons li { border-top: 2px solid #b796bd; padding: 17px 0; }
+  .lessons p { color: var(--muted); margin-top: 6px; }
+  .apply-area { background: #efe6f1; padding-block: clamp(44px, 7vw, 84px); }
+  .application { display: grid; grid-template-columns: .8fr 1.2fr; gap: clamp(24px, 5vw, 66px); align-items: start; }
+  form { background: white; border: 1px solid var(--line); border-radius: 16px; padding: clamp(18px, 4vw, 36px); }
+  .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .full { grid-column: 1 / -1; }
+  label { display: block; font-weight: 700; }
+  input { display: block; font: inherit; color: var(--ink); width: 100%; min-width: 0; min-height: 46px; padding: 8px 12px; border: 1px solid #a89bac; border-radius: 7px; background: white; margin-top: 6px; }
+  .note, footer { color: var(--muted); }
+  .note { margin-block: 16px; }
+  #feedback:not(:empty) { margin-top: 16px; font-weight: 700; color: #285f42; }
+  footer .wrap { flex-wrap: wrap; gap: 4px 20px; padding-block: 12px; }
+  @media (max-width: 700px) {
+    .hero, .application { grid-template-columns: 1fr; }
+    .lessons { grid-template-columns: 1fr; gap: 4px; }
+    .hero img { aspect-ratio: 1.55; }
+  }
+  @media (max-width: 420px) {
+    .wrap { width: calc(100% - 32px); }
+    header .wrap, nav { gap: 12px; }
+    .fields { grid-template-columns: 1fr; }
+    nav { font-size: .875rem; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="brand" href="#intro">모아 스튜디오</a>
+    <nav aria-label="워크숍 메뉴">
+      <a href="#curriculum">커리큘럼</a>
+      <a href="#apply">교육 신청</a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section class="hero wrap" id="intro" aria-labelledby="workshop-title">
+    <div>
+      <p class="eyebrow">모아 스튜디오 · 대면 실습</p>
+      <h1 id="workshop-title">디자인 씽킹<br>워크숍</h1>
+      <p class="intro">일상 속 문제를 발견하고, 팀과 함께 해결 아이디어를 빠르게 만들어 검증하는 실습입니다.</p>
+      <a class="button" href="#apply">워크숍 신청하기</a>
+    </div>
+    <img src="workshop.jpg" width="1280" height="853" alt="참가자들이 한 테이블에 모여 메모지와 종이 모형으로 아이디어를 나누는 모습">
+  </section>
+  <section class="curriculum wrap" id="curriculum" aria-labelledby="curriculum-title">
+    <h2 id="curriculum-title">무엇을 배우나요?</h2>
+    <ol class="lessons">
+      <li><h3>문제 발견</h3><p>사용자의 경험을 관찰하고 팀이 함께 풀 문제를 정합니다.</p></li>
+      <li><h3>아이디어 구체화</h3><p>해결안을 스케치하고 종이로 간단한 모형을 만듭니다.</p></li>
+      <li><h3>테스트와 회고</h3><p>팀 간 피드백을 바탕으로 개선할 점을 정리합니다.</p></li>
+    </ol>
+  </section>
+  <section class="apply-area" id="apply" aria-labelledby="apply-title">
+    <div class="application wrap">
+      <div>
+        <p class="eyebrow">디자인 씽킹 워크숍</p>
+        <h2 id="apply-title">교육 신청</h2>
+        <p class="note">선택한 연락 가능일에 입력하신 이메일로 안내를 보내드립니다.</p>
+      </div>
+      <form>
+        <div class="fields">
+          <label>이름<input name="name" autocomplete="name" maxlength="80" required></label>
+          <label>이메일<input name="email" type="email" autocomplete="email" required></label>
+          <label class="full">주소<input name="address" autocomplete="street-address" maxlength="255" required></label>
+          <label class="full">연락 가능일<input name="contact_date" type="date" required></label>
+        </div>
+        <p class="note" id="demo-note">화면 시안입니다. 예시 정보로 체험해 주세요.</p>
+        <button class="button" type="submit" aria-describedby="demo-note" disabled>신청 시연하기</button>
+        <p id="feedback" role="status"></p>
+      </form>
+    </div>
+  </section>
+</main>
+<footer><div class="wrap"><strong>모아 스튜디오</strong><span>가상 교육기관 · 디자인 시안</span></div></footer>
+<script>
+  const form = document.querySelector('form');
+  const feedback = document.getElementById('feedback');
+  form.elements.contact_date.min = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(new Date());
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    feedback.textContent = '신청 완료 화면입니다. 입력 내용은 이 시안에서 저장하거나 전송하지 않습니다.';
+    form.reset();
+  });
+  form.querySelector('button').disabled = false;
+</script>
+</body>
+</html>
